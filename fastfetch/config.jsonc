@@ -1,13 +1,11 @@
-// Shown when a new Ghostty window opens (see zsh/.zshrc): the "bro really said"
-// cat as colour block art on the left, system info on the right, then the prompt.
-// cat.ansi is 44x24 cells of half-block pixels, made by make-logo.py:
-//   python3 make-logo.py photo.png cat.ansi preview.png 44 24 left,top,right,bottom
-// Run by hand: fastfetch --config ~/code/dotfiles/fastfetch/config.jsonc
+// The greeting shown in new Ghostty windows and tmux panes (see zsh/.zshrc).
+// Run it and pick the logo with the `greet` command next to this file
+// (greet help); it passes the chosen logo on top of this config.
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "type": "file-raw",
-    "source": "~/code/dotfiles/fastfetch/cat.ansi",
+    "source": "~/code/dotfiles/fastfetch/logos/cat.ansi",
     "padding": { "top": 1, "left": 1, "right": 3 }
   },
   "display": {

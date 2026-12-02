@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# greet: the fastfetch greeting (logo + system info) shown in new terminals.
+#
+#   greet                 show it now
+#   greet list            list your logos (and which is picked)
+#   greet set NAME        pick a logo: one of yours, `random`, `none`, or any
+#                         fastfetch built-in (arch, ubuntu, ...; see `greet builtins`)
+#   greet add IMAGE [NAME] [--crop L,T,R,B] [--width N]
+#                         turn an image into a logo and pick it
+#   greet rm NAME         delete one of your logos
+#   greet off | on        stop / start showing it in new terminals
+#   greet builtins        list fastfetch's built-in logos
+#
+# Logos live in logos/ next to this script (NAME.ansi colour art made by
+# make-logo.py, or NAME.txt plain text). The choice is per machine, in
+# ~/.local/state/greet/, so switching never dirties the dotfiles repo.
+# zsh/.zshrc runs `greet --auto` in new Ghostty windows and tmux panes.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+LOGOS="$HERE/logos"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/greet"
+DEFAULT=cat
+
+choice() { cat "$STATE/logo" 2> /dev/null || echo "$DEFAULT"; }
+names() { for f in "$LOGOS"/*.ansi "$LOGOS"/*.txt; do [ -e "$f" ] && basename "${f%.*}"; done | sort -u; }
+
+show() {
+  local name logo=()
+  name="$(choice)"
+  if [ "$name" = random ]; then
+    name="$(names | shuf -n 1)"
+  fi
+  if [ "$name" = none ]; then
+    logo=(--logo none)
+  elif [ -f "$LOGOS/$name.ansi" ]; then
+    logo=(--logo-type file-raw --logo "$LOGOS/$name.ansi")
+  elif [ -f "$LOGOS/$name.txt" ]; then
+    logo=(--logo-type file --logo "$LOGOS/$name.txt")
+  else
+    logo=(--logo-type builtin --logo "$name")
+  fi
+  exec fastfetch --config "$HERE/config.jsonc" "${logo[@]}"
+}
+
+case "${1:-}" in
+  "")
+    show
+    ;;
+  --auto)
+    # New-terminal greeting: skip if turned off, or if the pane is too small
+    # for the logo and info side by side (tmux splits).
+    [ -f "$STATE/off" ] && exit 0
+    command -v fastfetch > /dev/null || exit 0
+    read -r rows cols < <(stty size 2> /dev/null || echo "0 0")
+    if [ "$cols" -lt 100 ] || [ "$rows" -lt 28 ]; then exit 0; fi
+    show
+    ;;
+  list | ls)
+    current="$(choice)"
+    names | while read -r n; do
+      if [ "$n" = "$current" ]; then echo "* $n"; else echo "  $n"; fi
+    done
+    case "$current" in
+      random | none) echo "* $current" ;;
+      *) names | grep -qx "$current" || echo "* $current (built-in)" ;;
+    esac
+    [ -f "$STATE/off" ] && echo "(greeting is off in new terminals: greet on)"
+    ;;
+  set)
+    [ -n "${2:-}" ] || { echo "usage: greet set NAME (see greet list / greet builtins)" >&2; exit 1; }
+    mkdir -p "$STATE"
+    echo "$2" > "$STATE/logo"
+    show
+    ;;
+  add)
+    shift
+    [ -n "${1:-}" ] || { echo "usage: greet add IMAGE [NAME] [--crop L,T,R,B] [--width N]" >&2; exit 1; }
+    img="$1"; shift
+    name="$(basename "${img%.*}")"
+    if [ -n "${1:-}" ] && [ "${1#--}" = "$1" ]; then name="$1"; shift; fi
+    name="$(echo "$name" | tr ' A-Z' '-a-z')"
+    python3 -I "$HERE/make-logo.py" "$img" "$LOGOS/$name.ansi" "$@"
+    mkdir -p "$STATE"
+    echo "$name" > "$STATE/logo"
+    show
+    ;;
+  rm)
+    [ -n "${2:-}" ] || { echo "usage: greet rm NAME" >&2; exit 1; }
+    found=
+    for f in "$LOGOS/$2.ansi" "$LOGOS/$2.txt"; do
+      [ -f "$f" ] && rm -v "$f" && found=1
+    done
+    [ -n "$found" ] || { echo "no logo called $2" >&2; exit 1; }
+    if [ "$(choice)" = "$2" ]; then rm -f "$STATE/logo"; fi
+    ;;
+  off)
+    mkdir -p "$STATE"; touch "$STATE/off"; echo "greeting off in new terminals (greet on to undo)"
+    ;;
+  on)
+    rm -f "$STATE/off"; echo "greeting on in new terminals"
+    ;;
+  builtins)
+    fastfetch --list-logos
+    ;;
+  -h | --help | help)
+    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    echo "unknown command: $1 (greet help)" >&2; exit 1
+    ;;
+esac

@@ -301,14 +301,18 @@ fi
 
 
 #==============================================================================
-# GHOSTTY GREETING - fastfetch with the Roblox "man face" when a window opens
+# GREETING - fastfetch logo + system info in new Ghostty windows and tmux panes
 #==============================================================================
-# ASCII face on the left, system info on the right, prompt underneath.
-# Only in the window's own top-level shell: not in tmux, nested shells, or
-# other terminals. Config and logo: fastfetch/config.jsonc, fastfetch/manface.txt
-if [[ -o interactive && $TERM_PROGRAM == ghostty && -z $TMUX && $SHLVL -le 1 ]] \
-      && command -v fastfetch > /dev/null 2>&1; then
-  fastfetch --config "$HOME/code/dotfiles/fastfetch/config.jsonc"
+# Logo on the left, system info on the right, prompt underneath. Shown by the
+# top-level shell of a Ghostty window, or a shell tmux started directly (new
+# window or split); not in nested shells or other terminals. `greet` shows it
+# on demand and swaps the logo (greet help); it lives in fastfetch/.
+if [[ -o interactive ]] && (( $+commands[greet] )); then
+  if [[ -n $TMUX ]]; then
+    [[ ! -r /proc/$PPID/comm || "$(</proc/$PPID/comm)" == tmux* ]] && greet --auto
+  elif [[ $TERM_PROGRAM == ghostty && $SHLVL -le 1 ]]; then
+    greet --auto
+  fi
 fi
 
 
