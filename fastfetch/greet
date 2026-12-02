@@ -2,6 +2,7 @@
 # greet: the fastfetch greeting (logo + system info) shown in new terminals.
 #
 #   greet                 show it now
+#   greet NAME            show it once with another logo (also: greet show NAME)
 #   greet pick            browse every logo with a live preview; Enter picks it
 #   greet preview NAME    show just one logo, without picking it
 #   greet list            list your logos (and which is picked)
@@ -26,7 +27,7 @@ STATE="${XDG_STATE_HOME:-$HOME/.local/state}/greet"
 DEFAULT=cat
 
 choice() { cat "$STATE/logo" 2> /dev/null || echo "$DEFAULT"; }
-names() { for f in "$LOGOS"/*.ansi "$LOGOS"/*.txt; do [ -e "$f" ] && basename "${f%.*}"; done | sort -u; }
+names() { for f in "$LOGOS"/*.ansi "$LOGOS"/*.txt; do if [ -e "$f" ]; then basename "${f%.*}"; fi; done | sort -u; }
 
 # Sets LOGO to the fastfetch arguments for logo NAME.
 logo_args() {
@@ -43,9 +44,15 @@ logo_args() {
   fi
 }
 
+# show [NAME]: the full greeting with NAME's logo, or the picked one.
 show() {
-  logo_args "$(choice)"
+  logo_args "${1:-$(choice)}"
   exec fastfetch --config "$HERE/config.jsonc" "${LOGO[@]}"
+}
+
+is_logo() {
+  case "$1" in random | none) return 0 ;; esac
+  grep -qxF -- "$1" <<< "$(names)" || grep -qixF -- "$1" <<< "$(builtin_names)"
 }
 
 # fastfetch's built-in logo names, one per line (first spelling of each).
@@ -97,7 +104,7 @@ case "${1:-}" in
     done
     case "$current" in
       random | none) echo "* $current" ;;
-      *) names | grep -qx "$current" || echo "* $current (built-in)" ;;
+      *) grep -qxF -- "$current" <<< "$(names)" || echo "* $current (built-in)" ;;
     esac
     [ -f "$STATE/off" ] && echo "(greeting is off in new terminals: greet on)"
     ;;
@@ -140,7 +147,12 @@ case "${1:-}" in
   -h | --help | help)
     sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'
     ;;
+  show)
+    show "${2:-}"
+    ;;
   *)
-    echo "unknown command: $1 (greet help)" >&2; exit 1
+    # `greet NAME` shows that logo once without picking it.
+    if [ -z "${2:-}" ] && is_logo "$1"; then show "$1"; fi
+    echo "unknown command or logo: $1 (greet help, greet list, greet builtins)" >&2; exit 1
     ;;
 esac
