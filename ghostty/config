@@ -10,6 +10,8 @@ window-padding-x = 18
 window-padding-y = 4
 window-padding-balance = true
 maximize = true
+# Linux: no GTK titlebar while maximized (comes back if unmaximized, to drag).
+gtk-titlebar-hide-when-maximized = true
 macos-titlebar-style = hidden
 # Option sends Alt, so zsh's Alt-E / Alt-H / Alt-Right work on macOS.
 macos-option-as-alt = true
