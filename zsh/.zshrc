@@ -301,13 +301,14 @@ fi
 
 
 #==============================================================================
-# GHOSTTY INTRO - spinning ASCII donut for ~2s when a new Ghostty window opens
+# GHOSTTY GREETING - fastfetch with the Roblox "man face" when a window opens
 #==============================================================================
+# ASCII face on the left, system info on the right, prompt underneath.
 # Only in the window's own top-level shell: not in tmux, nested shells, or
-# other terminals. Any key skips it. Run it by hand: ghostty/donut.py 10
-if [[ -o interactive && $TERM_PROGRAM == ghostty && -z $TMUX && $SHLVL -le 1 \
-      && -x $HOME/code/dotfiles/ghostty/donut.py ]]; then
-  "$HOME/code/dotfiles/ghostty/donut.py"
+# other terminals. Config and logo: fastfetch/config.jsonc, fastfetch/manface.txt
+if [[ -o interactive && $TERM_PROGRAM == ghostty && -z $TMUX && $SHLVL -le 1 ]] \
+      && command -v fastfetch > /dev/null 2>&1; then
+  fastfetch --config "$HOME/code/dotfiles/fastfetch/config.jsonc"
 fi
 
 
