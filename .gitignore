@@ -32,3 +32,10 @@ claude/skills/synced/
 # Planning docs are working artefacts, not config. They live on their own
 # branch (see zsh-fish-like) rather than cluttering the tracked tree.
 plans/
+
+# Local agent notes (stories, context): same on every branch, never committed.
+.agent/
+CLAUDE.local.md
+
+# Claude Code moves deleted skills here; not config.
+claude/skills/.trash/
