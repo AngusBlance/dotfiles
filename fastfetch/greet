@@ -2,11 +2,14 @@
 # greet: the fastfetch greeting (logo + system info) shown in new terminals.
 #
 #   greet                 show it now
+#   greet pick            browse every logo with a live preview; Enter picks it
+#   greet preview NAME    show just one logo, without picking it
 #   greet list            list your logos (and which is picked)
 #   greet set NAME        pick a logo: one of yours, `random`, `none`, or any
 #                         fastfetch built-in (arch, ubuntu, ...; see `greet builtins`)
-#   greet add IMAGE [NAME] [--crop L,T,R,B] [--width N]
-#                         turn an image into a logo and pick it
+#   greet add IMAGE [NAME] [--braille] [--crop L,T,R,B] [--width N]
+#                         turn an image into a logo and pick it (--braille
+#                         for line drawings, default colour blocks for photos)
 #   greet rm NAME         delete one of your logos
 #   greet off | on        stop / start showing it in new terminals
 #   greet builtins        list fastfetch's built-in logos
@@ -25,22 +28,29 @@ DEFAULT=cat
 choice() { cat "$STATE/logo" 2> /dev/null || echo "$DEFAULT"; }
 names() { for f in "$LOGOS"/*.ansi "$LOGOS"/*.txt; do [ -e "$f" ] && basename "${f%.*}"; done | sort -u; }
 
-show() {
-  local name logo=()
-  name="$(choice)"
-  if [ "$name" = random ]; then
-    name="$(names | shuf -n 1)"
-  fi
+# Sets LOGO to the fastfetch arguments for logo NAME.
+logo_args() {
+  local name="$1"
+  [ "$name" = random ] && name="$(names | shuf -n 1)"
   if [ "$name" = none ]; then
-    logo=(--logo none)
+    LOGO=(--logo none)
   elif [ -f "$LOGOS/$name.ansi" ]; then
-    logo=(--logo-type file-raw --logo "$LOGOS/$name.ansi")
+    LOGO=(--logo-type file-raw --logo "$LOGOS/$name.ansi")
   elif [ -f "$LOGOS/$name.txt" ]; then
-    logo=(--logo-type file --logo "$LOGOS/$name.txt")
+    LOGO=(--logo-type file --logo "$LOGOS/$name.txt")
   else
-    logo=(--logo-type builtin --logo "$name")
+    LOGO=(--logo-type builtin --logo "$name")
   fi
-  exec fastfetch --config "$HERE/config.jsonc" "${logo[@]}"
+}
+
+show() {
+  logo_args "$(choice)"
+  exec fastfetch --config "$HERE/config.jsonc" "${LOGO[@]}"
+}
+
+# fastfetch's built-in logo names, one per line (first spelling of each).
+builtin_names() {
+  fastfetch --list-logos 2> /dev/null | sed -n 's/^ *[0-9]*) *"\([^"]*\)".*/\1/p'
 }
 
 case "${1:-}" in
@@ -54,6 +64,30 @@ case "${1:-}" in
     command -v fastfetch > /dev/null || exit 0
     read -r rows cols < <(stty size 2> /dev/null || echo "0 0")
     if [ "$cols" -lt 100 ] || [ "$rows" -lt 28 ]; then exit 0; fi
+    show
+    ;;
+  preview)
+    [ -n "${2:-}" ] || { echo "usage: greet preview NAME" >&2; exit 1; }
+    logo_args "$2"
+    exec fastfetch --pipe false -s "" "${LOGO[@]}"
+    ;;
+  pick)
+    command -v fzf > /dev/null || { echo "greet pick needs fzf" >&2; exit 1; }
+    current="$(choice)"
+    picked="$(
+      {
+        names | sed 's/$/\tyours/'
+        printf 'random\tone of yours at random\nnone\tno logo, info only\n'
+        builtin_names | sed 's/$/\tbuilt-in/'
+      } | fzf --ansi --delimiter '\t' --tabstop 24 --reverse --height 100% \
+          --prompt 'logo> ' --header "now: $current · Enter picks · Esc quits" \
+          --preview "$HERE/greet preview {1}" --preview-window 'right,65%,border-left' \
+        | cut -f1
+    )" || exit 0
+    [ -n "$picked" ] || exit 0
+    mkdir -p "$STATE"
+    echo "$picked" > "$STATE/logo"
+    clear
     show
     ;;
   list | ls)
@@ -104,7 +138,7 @@ case "${1:-}" in
     fastfetch --list-logos
     ;;
   -h | --help | help)
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'
     ;;
   *)
     echo "unknown command: $1 (greet help)" >&2; exit 1
