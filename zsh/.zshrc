@@ -301,6 +301,17 @@ fi
 
 
 #==============================================================================
+# GHOSTTY INTRO - spinning ASCII donut for ~2s when a new Ghostty window opens
+#==============================================================================
+# Only in the window's own top-level shell: not in tmux, nested shells, or
+# other terminals. Any key skips it. Run it by hand: ghostty/donut.py 10
+if [[ -o interactive && $TERM_PROGRAM == ghostty && -z $TMUX && $SHLVL -le 1 \
+      && -x $HOME/code/dotfiles/ghostty/donut.py ]]; then
+  "$HOME/code/dotfiles/ghostty/donut.py"
+fi
+
+
+#==============================================================================
 # PROMPT - starship (unchanged)
 #==============================================================================
 command -v starship > /dev/null 2>&1 && eval "$(starship init zsh)"
