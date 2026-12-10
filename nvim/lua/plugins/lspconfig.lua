@@ -52,7 +52,8 @@ return {
                 prefix = "■",
                 spacing = 2,
             },
-            signs = true,
+            -- Above mini.diff's git signs (199) so an error on a changed line still shows in the one-wide sign column.
+            signs = { priority = 200 },
             underline = true,
             update_in_insert = false,
             severity_sort = true,
