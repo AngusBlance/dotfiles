@@ -1,11 +1,24 @@
--- Mini tabline + statusline with git info
+-- Mini tabline + statusline with git info, and live git change markers (mini.diff)
 return {
     {
         "nvim-mini/mini.nvim",
         enabled = true,
+        -- `keys` below would otherwise make this lazy; tabline, statusline and diff signs are needed at startup.
+        lazy = false,
         config = function()
             require("mini.git").setup({})
             require("mini.files").setup({})
+
+            -- Change markers in the sign column, updated as you type (compared to the git index).
+            -- Word-level detail (old text above, changed parts highlighted) is the overlay: <leader>go.
+            require("mini.diff").setup({
+                view = {
+                    style = "sign", -- default is "number" (colours the line numbers) when 'number' is set
+                    signs = { add = "▎", change = "▎", delete = "_" },
+                },
+                -- Only the [h ]h [H ]H hunk jumps; staging/reverting stays in diffview and neogit.
+                mappings = { apply = "", reset = "", textobject = "" },
+            })
 
             -- Open PDFs in Sioyek instead of as a buffer; everything else unchanged.
             local function go_in_or_open_pdf(close_on_file)
@@ -73,6 +86,13 @@ return {
                     require("mini.files").open(vim.api.nvim_buf_get_name(0), true)
                 end,
                 desc = "Open mini.files (current file dir)",
+            },
+            {
+                "<leader>go",
+                function()
+                    require("mini.diff").toggle_overlay(0)
+                end,
+                desc = "Toggle git diff overlay (word-level changes)",
             },
         },
     },
