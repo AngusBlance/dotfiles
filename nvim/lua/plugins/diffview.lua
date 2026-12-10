@@ -7,6 +7,12 @@ return {
             "nvim-tree/nvim-web-devicons",
         },
         opts = {
+            hooks = {
+                -- Show whole files (PR-style), not just the changed hunks; zM still folds back down.
+                diff_buf_win_enter = function()
+                    vim.opt_local.foldenable = false
+                end,
+            },
             keymaps = {
                 view = { -- active diff buffers
                     ["q"] = "<cmd>DiffviewClose<CR>",
