@@ -1,5 +1,4 @@
 # nvim
-
 ## Setup
 
 On a fresh machine, the whole setup is:
