@@ -20,16 +20,17 @@ install_claude_ding() {
   [ -f "$settings" ] || echo '{}' > "$settings"
   cp "$settings" "$settings.bak"
 
-  local event new_group old_marked_cmd new_cmd
+  local event new_group old_marked_group
   for event in $(jq -r '.hooks | keys[]' "$hooks_src"); do
-    new_group=$(jq --arg e "$event" '.hooks[$e]' "$hooks_src")
-    new_cmd=$(echo "$new_group" | jq -r '.[0].hooks[0].command')
+    new_group=$(jq -c --arg e "$event" '.hooks[$e]' "$hooks_src")
 
-    old_marked_cmd=$(jq -r --arg e "$event" \
-      '(((.hooks[$e]) // [])[]?.hooks[]? | select(.command | startswith(": dotfiles_managed_hook;")) | .command) // empty' \
+    # The whole managed group, not just its command, so a changed matcher
+    # also counts as an update.
+    old_marked_group=$(jq -c --arg e "$event" \
+      '[(.hooks[$e] // [])[] | select(.hooks[0].command | startswith(": dotfiles_managed_hook;"))]' \
       "$settings")
 
-    if [ "$old_marked_cmd" = "$new_cmd" ]; then
+    if [ "$old_marked_group" = "$new_group" ]; then
       echo "  $event hook up to date, skipping"
       continue
     fi
@@ -42,7 +43,7 @@ install_claude_ding() {
     ' "$settings" > "$settings.tmp"
     mv "$settings.tmp" "$settings"
 
-    if [ -z "$old_marked_cmd" ]; then
+    if [ "$old_marked_group" = "[]" ]; then
       echo "  $event hook installed"
     else
       echo "  $event hook updated"

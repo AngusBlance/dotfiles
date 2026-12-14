@@ -52,6 +52,17 @@ installed_cmd=$(jq -r '.hooks.Stop[0].hooks[0].command' "$FAKE_HOME/.claude/sett
 expected_cmd=$(jq -r '.hooks.Stop[0].hooks[0].command' "$DOTFILES/claude/hooks.json")
 assert_eq "the installed command is the CURRENT one, not the stale pre-upgrade one" "$expected_cmd" "$installed_cmd"
 
+echo "test: an upgrade that only changes the matcher (same command) is still applied"
+jq 'del(.hooks.Notification[0].matcher)' \
+  "$FAKE_HOME/.claude/settings.json" > "$FAKE_HOME/.claude/settings.json.tmp"
+mv "$FAKE_HOME/.claude/settings.json.tmp" "$FAKE_HOME/.claude/settings.json"
+run_install_claude > /dev/null
+count=$(jq '.hooks.Notification | length' "$FAKE_HOME/.claude/settings.json")
+assert_eq "exactly one Notification hook entry after a matcher-only upgrade" "1" "$count"
+installed_matcher=$(jq -r '.hooks.Notification[0].matcher' "$FAKE_HOME/.claude/settings.json")
+expected_matcher=$(jq -r '.hooks.Notification[0].matcher' "$DOTFILES/claude/hooks.json")
+assert_eq "the installed matcher is the CURRENT one" "$expected_matcher" "$installed_matcher"
+
 echo "test: a hand-added hook for the same event (no marker) survives an upgrade"
 jq '.hooks.Stop += [{"hooks": [{"type": "command", "command": "echo my-own-hand-added-hook"}]}]' \
   "$FAKE_HOME/.claude/settings.json" > "$FAKE_HOME/.claude/settings.json.tmp"
